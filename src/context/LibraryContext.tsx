@@ -179,23 +179,32 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
         bulkSyncToCloud(songs, [], userId).catch(console.warn);
       }
 
-      if (cloudPlaylists !== null) {
-        if (cloudPlaylists.length > 0) {
-          if (userId) {
-            const ids = new Set(cloudPlaylists.map((p: Playlist) => p.id));
-            playlists.forEach((pl) => {
-              if (!ids.has(pl.id) && pl.userId === userId && !pl.isSystem) {
-                upsertPlaylistToCloud(pl, userId).catch(console.warn);
-              }
-            });
+    if (cloudPlaylists !== null) {
+      // Dono cloud aur local playlists ko merge karo, koi bhi delete ya overwrite na ho
+      const localStored = storage.getPlaylists() || [];
+      const currentList = playlists.length > 0 ? playlists : localStored;
+      const mergedMap = new Map<string, Playlist>();
+
+      // 1. Pehle local/existing playlists ko rakho
+      currentList.forEach((pl) => mergedMap.set(pl.id, pl));
+
+      // 2. Fir cloud playlists add karo
+      cloudPlaylists.forEach((pl) => mergedMap.set(pl.id, pl));
+
+      const finalPlaylists = Array.from(mergedMap.values());
+      setPlaylists(finalPlaylists);
+      storage.savePlaylists(finalPlaylists);
+
+      // Agar user logged in hai toh local playlists cloud par bhej do
+      if (userId && finalPlaylists.length > 0) {
+        finalPlaylists.forEach((pl) => {
+          if (!pl.isSystem) {
+            upsertPlaylistToCloud(pl, userId).catch(console.warn);
           }
-          setPlaylists(cloudPlaylists);
-          storage.savePlaylists(cloudPlaylists);
-        } else if (playlists.length > 0 && userId) {
-          playlists.forEach((pl) => upsertPlaylistToCloud(pl, userId).catch(console.warn));
-          setPlaylists(playlists);
-        }
+        });
       }
+    }
+      
 
       if (cloudRecentlyPlayed !== null && cloudRecentlyPlayed.length > 0) {
         setRecentlyPlayedIds(cloudRecentlyPlayed);
