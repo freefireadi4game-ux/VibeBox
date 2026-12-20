@@ -49,6 +49,37 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
             {
+              // Auto-cache all 16D/8D MP3 songs from Supabase Storage for offline playback & seeking
+              urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/.*\.mp3$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vibebox-16d-audio-cache',
+                rangeRequests: true,
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90, // 90 days
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              // Cache YouTube thumbnails for offline artwork display
+              urlPattern: /^https:\/\/i\.ytimg\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vibebox-thumbnails-cache',
+                expiration: {
+                  maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
